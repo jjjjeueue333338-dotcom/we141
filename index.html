@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Глаз, следящий за курсором</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 60px;
+      flex-wrap: wrap;
+      background: radial-gradient(circle at 50% 40%, #1b2735 0%, #090a0f 100%);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      cursor: crosshair;
+    }
+
+    .hint {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: rgba(255, 255, 255, 0.55);
+      font-size: 14px;
+      letter-spacing: 0.5px;
+      text-align: center;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .eye {
+      position: relative;
+      width: 220px;
+      height: 130px;
+      background: #f7f3ec;
+      border-radius: 50%;
+      /* слегка приплюснутый глаз */
+      transform: scaleY(1);
+      box-shadow:
+        inset 0 0 18px rgba(0, 0, 0, 0.35),
+        0 12px 30px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* лёгкие красные прожилки для реалистичности */
+    .eye::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 20% 30%, rgba(200, 60, 60, 0.12), transparent 40%),
+        radial-gradient(circle at 80% 70%, rgba(200, 60, 60, 0.10), transparent 40%);
+      pointer-events: none;
+    }
+
+    .iris {
+      position: relative;
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 50% 50%, #6b3f1d 0%, #3b6e3b 35%, #1f4f8f 70%, #123a66 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        inset 0 0 18px rgba(0, 0, 0, 0.55),
+        0 0 6px rgba(0, 0, 0, 0.4);
+      /* точка вращается вокруг центра глаза */
+      transition: transform 0.08s linear;
+      will-change: transform;
+    }
+
+    /* волокна радужки */
+    .iris::before {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border-radius: 50%;
+      background: repeating-conic-gradient(
+        from 0deg,
+        rgba(255, 255, 255, 0.18) 0deg 4deg,
+        rgba(0, 0, 0, 0.18) 4deg 8deg
+      );
+      mask: radial-gradient(circle, transparent 28px, #000 30px);
+      -webkit-mask: radial-gradient(circle, transparent 28px, #000 30px);
+    }
+
+    .pupil {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 50%, #000 0%, #000 60%, #1a1a1a 100%);
+      z-index: 2;
+    }
+
+    /* блик */
+    .pupil::after {
+      content: "";
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
+    }
+
+    .eyelid {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 0;
+      background: #e9e2d6;
+      z-index: 3;
+      transition: height 0.15s ease;
+      pointer-events: none;
+    }
+    .eyelid.top { top: 0; }
+    .eyelid.bottom { bottom: 0; }
+
+    /* моргание при наведении */
+    .eye.blink .eyelid.top { height: 70px; }
+    .eye.blink .eyelid.bottom { height: 70px; }
+  </style>
+</head>
+<body>
+  <div class="hint">Двигайте курсор — глаз следит за вами. Наведите курсор на глаз, чтобы он моргнул.</div>
+
+  <div class="eye" data-eye>
+    <div class="iris">
+      <div class="pupil"></div>
+    </div>
+    <div class="eyelid top"></div>
+    <div class="eyelid bottom"></div>
+  </div>
+
+  <div class="eye" data-eye>
+    <div class="iris">
+      <div class="pupil"></div>
+    </div>
+    <div class="eyelid top"></div>
+    <div class="eyelid bottom"></div>
+  </div>
+
+  <script>
+    const MAX_OFFSET = 38; // максимальное смещение зрачка от центра
+
+    const eyes = Array.from(document.querySelectorAll('[data-eye]'));
+
+    function moveEyes(targetX, targetY) {
+      eyes.forEach((eye) => {
+        const rect = eye.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+
+        const dx = targetX - centerX;
+        const dy = targetY - centerY;
+        const angle = Math.atan2(dy, dx);
+
+        // ограничиваем длину вектора, чтобы зрачок не выходил за глаз
+        const distance = Math.min(Math.hypot(dx, dy), MAX_OFFSET);
+        const offsetX = Math.cos(angle) * distance;
+        const offsetY = Math.sin(angle) * distance;
+
+        const iris = eye.querySelector('.iris');
+        iris.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
+      });
+    }
+
+    window.addEventListener('mousemove', (e) => {
+      moveEyes(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('touchmove', (e) => {
+      const t = e.touches[0];
+      if (t) moveEyes(t.clientX, t.clientY);
+    }, { passive: true });
+
+    // моргание при наведении на глаз
+    eyes.forEach((eye) => {
+      eye.addEventListener('mouseenter', () => {
+        eye.classList.add('blink');
+        setTimeout(() => eye.classList.remove('blink'), 180);
+      });
+    });
+
+    // периодическое случайное моргание
+    setInterval(() => {
+      if (Math.random() < 0.5) {
+        eyes.forEach((eye) => {
+          eye.classList.add('blink');
+          setTimeout(() => eye.classList.remove('blink'), 160);
+        });
+      }
+    }, 4000);
+  </script>
+</body>
+</html>
